@@ -13,7 +13,7 @@ import { APP_CONFIG, AppConfig } from '../config';
 import { DatabaseService } from './database.service';
 import { EventsService } from './events.service';
 import { PlaylistsService } from './playlists.service';
-import { YtdlpService } from './ytdlp.service';
+import { BotCheckError, YtdlpService } from './ytdlp.service';
 
 const CRON_SETTING = 'sync_cron';
 
@@ -155,6 +155,7 @@ export class SyncService implements OnModuleInit, OnApplicationShutdown {
           if (newCount)
             this.logger.log(`${info.title}: ${newCount} new item(s)`);
         } catch (err) {
+          if (err instanceof BotCheckError) throw err;
           const message = errorMessage(err);
           this.logger.error(`Failed to fetch playlist ${label}: ${message}`);
           this.playlists.setError(playlist.id, message);
@@ -180,6 +181,8 @@ export class SyncService implements OnModuleInit, OnApplicationShutdown {
             downloaded++;
             this.logger.log(`Downloaded ${name}`);
           } catch (err) {
+            // Every later request would hit the same wall, so don't burn this video's attempts.
+            if (err instanceof BotCheckError) throw err;
             const message = errorMessage(err);
             this.playlists.markFailed(video.id, message);
             failed++;
@@ -188,7 +191,17 @@ export class SyncService implements OnModuleInit, OnApplicationShutdown {
         }
       }
     } catch (err) {
-      this.logger.error(`Sync aborted: ${errorMessage(err)}`);
+      if (err instanceof BotCheckError) {
+        this.logger.error(
+          `Sync aborted: YouTube is asking for a bot check. ${
+            this.config.cookiesFile
+              ? 'The cookies in YTDLP_COOKIES may have expired; export them again.'
+              : 'Set YTDLP_COOKIES to a cookies.txt file to sign in.'
+          }`,
+        );
+      } else {
+        this.logger.error(`Sync aborted: ${errorMessage(err)}`);
+      }
     } finally {
       this.lastRunSummary = `${added} new, ${downloaded} downloaded, ${failed} failed`;
       this.lastRunFinishedAt = new Date().toISOString();

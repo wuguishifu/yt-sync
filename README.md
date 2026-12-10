@@ -16,12 +16,25 @@ Self-hosted NestJS app that keeps local copies of public and unlisted YouTube pl
 | `YTDLP_FORMAT`     | best mp4 video+audio             | yt-dlp `-f` selector                                                               |
 | `MAX_ATTEMPTS`     | `3`                              | Download attempts per video before it stays `failed`                               |
 | `YTDLP_EXTRA_ARGS` | `--js-runtimes node:<node path>` | Extra args for every yt-dlp call                                                   |
+| `YTDLP_COOKIES`    | _(unset)_                        | Netscape `cookies.txt` passed as `--cookies` (see below)                           |
 | `LOG_RETENTION`    | `10000`                          | Number of log entries kept in the database                                         |
 | `PLEX_METADATA`    | `false`                          | Embed metadata and write a poster image for Plex (see below)                       |
 
 yt-dlp needs a JavaScript runtime for YouTube, so by default it uses the Node binary that runs this app. If you set `YTDLP_EXTRA_ARGS` yourself, that default is replaced.
 
 Partial downloads and pre-merge streams go to `TEMP_DIR`, so a media server like Plex watching `DOWNLOAD_DIR` only sees finished files. If `TEMP_DIR` is on a different filesystem from `DOWNLOAD_DIR`, the final move is a copy, and the file appears gradually while it's copied. To get an instant rename instead, put `TEMP_DIR` on the same volume but outside the library folder.
+
+### Cookies
+
+YouTube sometimes answers with "Sign in to confirm you're not a bot", especially for server and VPN IPs or after many downloads. When that happens, the sync stops at once. The video's attempts aren't counted, and it's retried on the next run.
+
+To get past the check, give yt-dlp cookies from a signed-in session:
+
+1. Use a throwaway Google account. YouTube can flag accounts that are used with yt-dlp.
+2. Export its cookies in Netscape format, following yt-dlp's [YouTube cookie guide](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies). It uses a private window that you close right after exporting, so the browser doesn't rotate the cookies you exported.
+3. Save the file as `data/cookies.txt` and set `YTDLP_COOKIES=/data/cookies.txt` (in Docker). The file must be writable, because yt-dlp saves refreshed cookies back to it.
+
+If the bot check comes back later, the cookies have probably expired. Export them again.
 
 ### Plex
 

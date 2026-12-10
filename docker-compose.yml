@@ -9,6 +9,8 @@ services:
       SYNC_CRON: '0 * * * *'
       YTDLP_PATH: /opt/bin/yt-dlp
       FFMPEG_PATH: /opt/bin/ffmpeg
+      # If YouTube asks for a bot check, export cookies to ./data/cookies.txt (see README)
+      # YTDLP_COOKIES: /data/cookies.txt
     volumes:
       # Standalone Linux builds: yt-dlp_linux (or yt-dlp_linux_aarch64) and a static ffmpeg
       - ./bin/yt-dlp:/opt/bin/yt-dlp:ro

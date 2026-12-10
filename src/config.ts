@@ -11,6 +11,7 @@ export interface AppConfig {
   format: string;
   maxAttempts: number;
   extraArgs: string[];
+  cookiesFile: string | null;
   logRetention: number;
   plexMetadata: boolean;
 }
@@ -43,6 +44,7 @@ export function loadConfig(): AppConfig {
     )
       .split(/\s+/)
       .filter(Boolean),
+    cookiesFile: env('YTDLP_COOKIES') ? resolve(env('YTDLP_COOKIES')!) : null,
     logRetention: Number(env('LOG_RETENTION') ?? 10000),
     plexMetadata: flag('PLEX_METADATA'),
   };

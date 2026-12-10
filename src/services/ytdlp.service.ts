@@ -8,6 +8,9 @@ export interface PlaylistInfo {
   entries: { id: string; title: string | null }[];
 }
 
+/** YouTube refused to serve the request until the client proves it isn't a bot. */
+export class BotCheckError extends Error {}
+
 const VERSION_TTL_MS = 5 * 60 * 1000;
 
 interface RunResult {
@@ -49,16 +52,12 @@ export class YtdlpService {
   async getPlaylist(youtubeId: string): Promise<PlaylistInfo> {
     const url = `https://www.youtube.com/playlist?list=${youtubeId}`;
     const result = await this.run([
-      ...this.config.extraArgs,
+      ...this.baseArgs(),
       '--flat-playlist',
       '-J',
       url,
     ]);
-    if (result.code !== 0) {
-      throw new Error(
-        lastLine(result.stderr) ?? `yt-dlp exited with code ${result.code}`,
-      );
-    }
+    if (result.code !== 0) throw failure(result);
     const json = JSON.parse(result.stdout) as {
       title?: string;
       entries?: { id?: string; title?: string }[];
@@ -75,7 +74,7 @@ export class YtdlpService {
 
   async download(videoId: string, outputDir: string): Promise<void> {
     const args = [
-      ...this.config.extraArgs,
+      ...this.baseArgs(),
       '--no-playlist',
       '--no-progress',
       '--no-overwrites',
@@ -110,11 +109,16 @@ export class YtdlpService {
     args.push(`https://www.youtube.com/watch?v=${videoId}`);
 
     const result = await this.run(args, { logStdout: true });
-    if (result.code !== 0) {
-      throw new Error(
-        lastLine(result.stderr) ?? `yt-dlp exited with code ${result.code}`,
-      );
+    if (result.code !== 0) throw failure(result);
+  }
+
+  /** Args shared by every YouTube request. */
+  private baseArgs(): string[] {
+    const args = [...this.config.extraArgs];
+    if (this.config.cookiesFile) {
+      args.push('--cookies', this.config.cookiesFile);
     }
+    return args;
   }
 
   /**
@@ -144,6 +148,14 @@ export class YtdlpService {
       child.on('close', (code) => resolve({ code, stdout, stderr }));
     });
   }
+}
+
+function failure(result: RunResult): Error {
+  const message =
+    lastLine(result.stderr) ?? `yt-dlp exited with code ${result.code}`;
+  return /confirm you.re not a bot/i.test(result.stderr)
+    ? new BotCheckError(message)
+    : new Error(message);
 }
 
 /** Prefer the last `ERROR:` line from yt-dlp's stderr, falling back to the last line at all. */
